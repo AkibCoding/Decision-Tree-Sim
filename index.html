@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Decision Tree Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 1.5rem;
+        }
+        .data-table {
+            font-size: 0.875rem;
+        }
+        .spinner {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #6366f1;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800">
+
+    <div class="container p-6 lg:p-12">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl lg:text-5xl font-extrabold text-indigo-700 tracking-tight">Decision Tree Simulator</h1>
+            <p class="mt-2 text-lg text-gray-500">
+                Visualize the ID3 algorithm step-by-step. Watch as entropy and information gain are calculated to build the tree.
+            </p>
+        </header>
+
+        <main class="space-y-8">
+            <!-- Decision Tree Visualization -->
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h2 class="text-2xl font-bold mb-4 text-indigo-600">Decision Tree</h2>
+                <div id="treeContainer" class="p-4 rounded-lg bg-gray-50 overflow-x-auto min-h-[300px] flex justify-center items-center">
+                    <p class="text-gray-500">The decision tree will be built here.</p>
+                </div>
+            </div>
+
+            <!-- Simulation Controls -->
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h2 class="text-2xl font-bold mb-4 text-indigo-600">Controls</h2>
+                <div class="flex items-center space-x-4 mb-4">
+                    <label for="speedSlider" class="text-sm font-medium text-gray-700">Simulation Speed:</label>
+                    <span id="speedValue" class="text-sm font-semibold text-indigo-600 w-12 text-right">1x</span>
+                    <input type="range" id="speedSlider" name="speedSlider" min="100" max="2000" value="1000" class="flex-grow h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer">
+                </div>
+                <div class="flex space-x-4">
+                    <button id="startButton" class="w-1/2 flex items-center justify-center space-x-2 py-2 px-4 rounded-full bg-indigo-600 text-white font-semibold hover:bg-indigo-700 transition duration-300 shadow-md">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                        </svg>
+                        <span>Start</span>
+                    </button>
+                    <button id="resetButton" class="w-1/2 flex items-center justify-center space-x-2 py-2 px-4 rounded-full bg-gray-200 text-gray-700 font-semibold hover:bg-gray-300 transition duration-300 shadow-md">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M4 2a1 1 0 011 1v2.101a7.002 7.002 0 0113.5 3.102A7.002 7.002 0 0110 18a7.002 7.002 0 01-6.185-3.864l1.41-1.41a5.002 5.002 0 007.07 7.07L15.657 14.5a.997.997 0 001.414 0l1.414-1.414a1 1 0 000-1.414L16.485 9.586a1 1 0 00-1.414 0l-2.828 2.828a1 1 0 000 1.414l1.414 1.414a.997.997 0 001.414 0l2.828-2.828a1 1 0 000-1.414L10 2" clip-rule="evenodd" />
+                        </svg>
+                        <span>Reset</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Entropy & Information Gain Calculations -->
+            <div id="calculationView" class="bg-white rounded-xl shadow-lg p-6 min-h-[150px] relative">
+                <h2 class="text-2xl font-bold mb-4 text-indigo-600">Calculations</h2>
+                <div id="calculationContent" class="h-80 overflow-y-auto text-lg space-y-4">
+                    <p class="text-gray-500">Calculations will appear here step-by-step.</p>
+                </div>
+            </div>
+
+            <!-- Current Data View -->
+            <div class="bg-white rounded-xl shadow-lg p-6">
+                <h2 class="text-2xl font-bold mb-4 text-indigo-600">Current Data</h2>
+                <div id="currentDataTable" class="overflow-x-auto"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Data and Initialization
+        const dataset = [
+            { outlook: 'Sunny', temp: 'Hot', humidity: 'High', wind: 'Weak', decision: 'No' },
+            { outlook: 'Sunny', temp: 'Hot', humidity: 'High', wind: 'Strong', decision: 'No' },
+            { outlook: 'Overcast', temp: 'Hot', humidity: 'High', wind: 'Weak', decision: 'Yes' },
+            { outlook: 'Rain', temp: 'Mild', humidity: 'High', wind: 'Weak', decision: 'Yes' },
+            { outlook: 'Rain', temp: 'Cool', humidity: 'Normal', wind: 'Weak', decision: 'Yes' },
+            { outlook: 'Rain', temp: 'Cool', humidity: 'Normal', wind: 'Strong', decision: 'No' },
+            { outlook: 'Overcast', temp: 'Cool', humidity: 'Normal', wind: 'Strong', decision: 'Yes' },
+            { outlook: 'Sunny', temp: 'Mild', humidity: 'High', wind: 'Weak', decision: 'No' },
+            { outlook: 'Sunny', temp: 'Cool', humidity: 'Normal', wind: 'Weak', decision: 'Yes' },
+            { outlook: 'Rain', temp: 'Mild', humidity: 'Normal', wind: 'Weak', decision: 'Yes' },
+            { outlook: 'Sunny', temp: 'Mild', humidity: 'Normal', wind: 'Strong', decision: 'Yes' },
+            { outlook: 'Overcast', temp: 'Mild', humidity: 'High', wind: 'Strong', decision: 'Yes' },
+            { outlook: 'Overcast', temp: 'Hot', humidity: 'Normal', wind: 'Weak', decision: 'Yes' },
+            { outlook: 'Rain', temp: 'Mild', humidity: 'High', wind: 'Strong', decision: 'No' },
+        ];
+        const attributes = ['outlook', 'temp', 'humidity', 'wind'];
+
+        // DOM elements
+        const startButton = document.getElementById('startButton');
+        const resetButton = document.getElementById('resetButton');
+        const speedSlider = document.getElementById('speedSlider');
+        const speedValue = document.getElementById('speedValue');
+        const currentDataTable = document.getElementById('currentDataTable');
+        const calculationContent = document.getElementById('calculationContent');
+        const treeContainer = document.getElementById('treeContainer');
+
+        // Simulation state
+        let simulationSpeed = 1000;
+        let isSimulating = false;
+        let simulationQueue = [];
+        let timeoutId;
+
+        // Utility Functions
+        function displayData(data) {
+            if (data.length === 0) {
+                currentDataTable.innerHTML = '<p class="text-gray-500">No data to display for this node.</p>';
+                return;
+            }
+            const table = document.createElement('table');
+            table.classList.add('w-full', 'border-collapse', 'rounded-lg', 'overflow-hidden', 'shadow-sm', 'border', 'border-gray-200', 'data-table');
+            let html = '<thead class="bg-gray-100"><tr>';
+            Object.keys(data[0]).forEach(key => {
+                html += `<th class="py-2 px-4 text-left font-medium text-gray-600">${key.charAt(0).toUpperCase() + key.slice(1)}</th>`;
+            });
+            html += '</tr></thead><tbody>';
+            data.forEach((row, index) => {
+                html += `<tr class="${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'} border-t border-gray-200">`;
+                Object.values(row).forEach(value => {
+                    html += `<td class="py-2 px-4">${value}</td>`;
+                });
+                html += '</tr>';
+            });
+            html += '</tbody>';
+            table.innerHTML = html;
+            currentDataTable.innerHTML = '';
+            currentDataTable.appendChild(table);
+        }
+
+        function addCalculationCard(title, content) {
+            const card = document.createElement('div');
+            card.classList.add('bg-gray-50', 'rounded-lg', 'p-4', 'border', 'border-gray-200');
+            card.innerHTML = `
+                <h4 class="text-lg font-bold text-gray-700 mb-2">${title}</h4>
+                <div class="text-sm space-y-1">${content}</div>
+            `;
+            calculationContent.appendChild(card);
+            calculationContent.scrollTop = calculationContent.scrollHeight;
+        }
+
+        function drawTreeSVG(node, container) {
+            // Clear previous drawing
+            container.innerHTML = '';
+
+            const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+            svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+            svg.style.minWidth = '100%';
+            container.appendChild(svg);
+
+            // Tree drawing constants
+            const NODE_WIDTH = 120;
+            const NODE_HEIGHT = 60;
+            const H_SPACE = 100;
+            const V_SPACE = 100;
+
+            // Calculate the positions of all nodes
+            const nodePositions = new Map();
+            let maxDepth = 0;
+
+            function calculatePositions(currentNode, x, y, siblings) {
+                if (!currentNode) return;
+                
+                currentNode.x = x;
+                currentNode.y = y;
+                nodePositions.set(currentNode, { x, y });
+                maxDepth = Math.max(maxDepth, y);
+
+                if (currentNode.children) {
+                    const childKeys = Object.keys(currentNode.children);
+                    const childCount = childKeys.length;
+                    const totalChildWidth = (childCount - 1) * H_SPACE + childCount * NODE_WIDTH;
+                    let startX = x - totalChildWidth / 2 + NODE_WIDTH / 2;
+
+                    childKeys.forEach((key, index) => {
+                        const child = currentNode.children[key];
+                        const childX = startX + index * (NODE_WIDTH + H_SPACE);
+                        calculatePositions(child, childX, y + V_SPACE, childCount);
+                    });
+                }
+            }
+
+            // Start calculation from the root
+            calculatePositions(node, 0, 0, 1);
+
+            // Get the bounding box of the entire tree to center it
+            const allNodes = Array.from(nodePositions.keys());
+            const minX = Math.min(...allNodes.map(n => n.x));
+            const maxX = Math.max(...allNodes.map(n => n.x));
+            const totalWidth = maxX - minX + NODE_WIDTH;
+            const totalHeight = maxDepth + NODE_HEIGHT;
+
+            // Set the SVG viewport and dimensions
+            svg.setAttribute("viewBox", `${minX} 0 ${totalWidth} ${totalHeight}`);
+            svg.setAttribute("width", `${totalWidth}`);
+            svg.setAttribute("height", `${totalHeight}`);
+            
+            // Draw all connections and nodes
+            allNodes.forEach(currentNode => {
+                const { x, y } = nodePositions.get(currentNode);
+
+                // Draw the node rectangle
+                const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                rect.setAttribute("x", x);
+                rect.setAttribute("y", y);
+                rect.setAttribute("width", NODE_WIDTH);
+                rect.setAttribute("height", NODE_HEIGHT);
+                rect.setAttribute("rx", "10");
+                rect.setAttribute("ry", "10");
+                rect.setAttribute("fill", currentNode.isLeaf ? "#d1fae5" : "#e0e7ff");
+                rect.setAttribute("stroke", currentNode.isLeaf ? "#34d399" : "#6366f1");
+                rect.setAttribute("stroke-width", "2");
+                rect.classList.add('transition-transform', 'duration-500');
+                svg.appendChild(rect);
+
+                // Draw the node label
+                const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                text.setAttribute("x", x + NODE_WIDTH / 2);
+                text.setAttribute("y", y + NODE_HEIGHT / 2);
+                text.setAttribute("dominant-baseline", "middle");
+                text.setAttribute("text-anchor", "middle");
+                text.setAttribute("font-weight", "bold");
+                text.setAttribute("fill", currentNode.isLeaf ? "#065f46" : "#3730a3");
+                text.textContent = currentNode.label;
+                text.style.userSelect = 'none';
+                svg.appendChild(text);
+
+                // Draw connections and branch labels
+                if (currentNode.children) {
+                    Object.keys(currentNode.children).forEach(key => {
+                        const child = currentNode.children[key];
+                        const childPos = nodePositions.get(child);
+
+                        const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
+                        line.setAttribute("x1", x + NODE_WIDTH / 2);
+                        line.setAttribute("y1", y + NODE_HEIGHT);
+                        line.setAttribute("x2", childPos.x + NODE_WIDTH / 2);
+                        line.setAttribute("y2", childPos.y);
+                        line.setAttribute("stroke", "#9ca3af");
+                        line.setAttribute("stroke-width", "2");
+                        svg.appendChild(line);
+
+                        const labelText = document.createElementNS("http://www.w3.org/2000/svg", "text");
+                        const midX = (x + childPos.x + NODE_WIDTH) / 2;
+                        const midY = (y + NODE_HEIGHT + childPos.y) / 2;
+                        labelText.setAttribute("x", midX);
+                        labelText.setAttribute("y", midY);
+                        labelText.setAttribute("dominant-baseline", "middle");
+                        labelText.setAttribute("text-anchor", "middle");
+                        labelText.setAttribute("font-size", "12");
+                        labelText.setAttribute("fill", "#4b5563");
+                        labelText.textContent = key;
+                        labelText.style.userSelect = 'none';
+                        svg.appendChild(labelText);
+                    });
+                }
+            });
+        }
+
+        // Calculation Functions
+        function calculateEntropy(data) {
+            const total = data.length;
+            if (total === 0) return 0;
+            const counts = data.reduce((acc, row) => {
+                acc[row.decision] = (acc[row.decision] || 0) + 1;
+                return acc;
+            }, {});
+            let entropy = 0;
+            for (const key in counts) {
+                const p = counts[key] / total;
+                entropy -= p * Math.log2(p);
+            }
+            return entropy;
+        }
+
+        function calculateInformationGain(data, attribute) {
+            const totalEntropy = calculateEntropy(data);
+            const total = data.length;
+            
+            const uniqueValues = [...new Set(data.map(row => row[attribute]))];
+            
+            let weightedEntropy = 0;
+            const splits = {};
+
+            uniqueValues.forEach(value => {
+                const subset = data.filter(row => row[attribute] === value);
+                splits[value] = subset;
+                const subsetEntropy = calculateEntropy(subset);
+                weightedEntropy += (subset.length / total) * subsetEntropy;
+            });
+            
+            const infoGain = totalEntropy - weightedEntropy;
+            return { infoGain, weightedEntropy, splits };
+        }
+
+        // Decision Tree Algorithm (ID3)
+        function buildTree(data, attributes, currentTree = {}) {
+            const uniqueDecisions = [...new Set(data.map(row => row.decision))];
+            
+            if (uniqueDecisions.length === 1) {
+                return { label: uniqueDecisions[0], isLeaf: true };
+            }
+            if (attributes.length === 0) {
+                const counts = data.reduce((acc, row) => {
+                    acc[row.decision] = (acc[row.decision] || 0) + 1;
+                    return acc;
+                }, {});
+                const majority = Object.keys(counts).reduce((a, b) => counts[a] > counts[b] ? a : b);
+                return { label: majority, isLeaf: true };
+            }
+
+            simulationQueue.push({ step: 'calculate_entropy', data });
+
+            let bestAttribute = '';
+            let maxGain = -1;
+            let bestSplits = {};
+            let bestWeightedEntropy = 0;
+
+            attributes.forEach(attr => {
+                simulationQueue.push({ step: 'calculate_gain_start', data, attribute: attr });
+                const { infoGain, weightedEntropy, splits } = calculateInformationGain(data, attr);
+                
+                simulationQueue.push({ step: 'calculate_gain_end', data, attribute: attr, infoGain, weightedEntropy, splits });
+
+                if (infoGain > maxGain) {
+                    maxGain = infoGain;
+                    bestAttribute = attr;
+                    bestSplits = splits;
+                    bestWeightedEntropy = weightedEntropy;
+                }
+            });
+
+            const remainingAttributes = attributes.filter(attr => attr !== bestAttribute);
+            const children = {};
+            simulationQueue.push({ step: 'split_data', data: data, attribute: bestAttribute });
+
+            for (const value in bestSplits) {
+                const subset = bestSplits[value];
+                children[value] = buildTree(subset, remainingAttributes);
+            }
+
+            return { label: bestAttribute, children };
+        }
+
+        // Simulation
+        async function runSimulation() {
+            if (simulationQueue.length === 0) {
+                startButton.disabled = false;
+                resetButton.disabled = false;
+                startButton.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" /></svg><span>Start</span>';
+                isSimulating = false;
+                return;
+            }
+
+            const currentStep = simulationQueue.shift();
+
+            switch(currentStep.step) {
+                case 'start':
+                    displayData(currentStep.data);
+                    treeContainer.innerHTML = '<p class="text-gray-500">The decision tree will be built here.</p>';
+                    calculationContent.innerHTML = '<p class="text-gray-500">Calculations will appear here step-by-step.</p>';
+                    break;
+
+                case 'calculate_entropy': {
+                    const entropy = calculateEntropy(currentStep.data);
+                    const yesCount = currentStep.data.filter(d => d.decision === 'Yes').length;
+                    const noCount = currentStep.data.length - yesCount;
+                    addCalculationCard('Step 1: Calculate Initial Entropy', `
+                        <p>Total data points: ${currentStep.data.length}</p>
+                        <p><strong>Yes:</strong> ${yesCount}, <strong>No:</strong> ${noCount}</p>
+                        <p class="font-semibold mt-2">Entropy = -(${yesCount}/${currentStep.data.length})log₂( ${yesCount}/${currentStep.data.length}) - (${noCount}/${currentStep.data.length})log₂( ${noCount}/${currentStep.data.length}) = <strong>${entropy.toFixed(4)}</strong></p>
+                    `);
+                    break;
+                }
+
+                case 'calculate_gain_start':
+                    addCalculationCard(`Step 2: Calculate Information Gain for "${currentStep.attribute.toUpperCase()}"`, `
+                        <p>We'll now calculate how much "purity" we gain by splitting on the **${currentStep.attribute}** attribute.</p>
+                    `);
+                    break;
+
+                case 'calculate_gain_end': {
+                    let html = `<p><strong>Initial Entropy:</strong> ${calculateEntropy(currentStep.data).toFixed(4)}</p>
+                                <p><strong>Weighted Average Entropy:</strong> ${currentStep.weightedEntropy.toFixed(4)}</p>
+                                <ul class="list-disc list-inside mt-2">`;
+                    for (const value in currentStep.splits) {
+                        const subset = currentStep.splits[value];
+                        const yesCount = subset.filter(d => d.decision === 'Yes').length;
+                        const noCount = subset.length - yesCount;
+                        const subsetEntropy = calculateEntropy(subset);
+                        html += `
+                            <li>
+                                <strong>${value}:</strong> ${subset.length} records (Yes: ${yesCount}, No: ${noCount})
+                                <br>
+                                <span class="ml-4">Entropy(${value}) = ${subsetEntropy.toFixed(4)}</span>
+                            </li>
+                        `;
+                    }
+                    html += `</ul><p class="font-bold text-lg mt-2">Information Gain = Initial Entropy - Weighted Average Entropy = <strong>${currentStep.infoGain.toFixed(4)}</strong></p>`;
+                    addCalculationCard(`Information Gain for "${currentStep.attribute.toUpperCase()}"`, html);
+                    break;
+                }
+                
+                case 'split_data':
+                    displayData(currentStep.data);
+                    break;
+
+                case 'build_tree':
+                    drawTreeSVG(currentStep.tree, treeContainer);
+                    break;
+                
+                default:
+                    break;
+            }
+
+            timeoutId = setTimeout(runSimulation, simulationSpeed);
+        }
+
+        function resetSimulation() {
+            clearTimeout(timeoutId);
+            simulationQueue = [];
+            isSimulating = false;
+            currentDataTable.innerHTML = '';
+            calculationContent.innerHTML = '<p class="text-gray-500">Calculations will appear here step-by-step.</p>';
+            treeContainer.innerHTML = '<p class="text-gray-500">The decision tree will be built here.</p>';
+            startButton.disabled = false;
+            resetButton.disabled = false;
+            startButton.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" /></svg><span>Start</span>';
+            displayData(dataset);
+        }
+
+        // Event Listeners
+        speedSlider.addEventListener('input', (e) => {
+            simulationSpeed = 2100 - e.target.value;
+            const speedFactor = (1000 / simulationSpeed).toFixed(1);
+            speedValue.textContent = `${speedFactor}x`;
+        });
+
+        startButton.addEventListener('click', () => {
+            if (!isSimulating) {
+                isSimulating = true;
+                simulationQueue = []; // Clear previous queue
+                const tree = buildTree(dataset, attributes);
+                simulationQueue.push({ step: 'build_tree', tree });
+                simulationQueue.unshift({ step: 'start', data: dataset, message: 'Starting simulation...' });
+                
+                startButton.disabled = true;
+                resetButton.disabled = true;
+                startButton.innerHTML = '<span class="spinner"></span><span>Working...</span>';
+                runSimulation();
+            }
+        });
+
+        resetButton.addEventListener('click', () => {
+            resetSimulation();
+        });
+
+        // Initial setup
+        window.onload = () => {
+            resetSimulation();
+        };
+
+    </script>
+</body>
+</html>
